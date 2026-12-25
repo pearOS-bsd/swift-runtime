@@ -34,14 +34,16 @@ and from what Apple's do when run (`overlays/`); no Apple file is in this reposi
 | libswiftCoreFoundation | 154 | 154 | 0 |
 | libswiftDispatch | 743 | 743 | 0 |
 | libswiftObjectiveC | 81 | 81 | 0 |
-| libswiftUniformTypeIdentifiers | 627 | 578 (92.2 %) | 0 |
+| libswiftUniformTypeIdentifiers | 627 | 627 | 0 |
 | libswiftXPC | 537 | 537 | 0 |
-| libswiftos | 744 | 110 (14.8 %) | 0 |
+| libswiftos | 744 | 744 | 0 |
 
 ## Tests
 * Six programs built on the Mac (standard library, concurrency, regex, Dispatch, Darwin, Observation) print under darwinator,
   with our libraries and no Apple file, the same lines as on macOS.  The root needs our CoreFoundation and ICU (`tests/run.sh`).
-* `uttype` and `os` print the same on macOS with our library as with Apple's.
+* `uttype` and `os` print the same on macOS with our library as with Apple's.  So do `osmessages` (the format string and
+  argument buffer of every interpolation, signposts, `OSAllocatedUnfairLock`, work groups), `osspi` (metrics, type layouts)
+  and `uttypespi` (the underscored members and the coding), the last two built against the modules here.
 * XPC: a launchd service and its client exchange Codable values and endpoints of anonymous listeners; all four pairs of
   Apple's library and ours print the same.  `xpcvalues` (the public interface) and `xpcspi` (exports outside it) print the
   same with either library, as does `additions` (Darwin, ObjectiveC and Dispatch names).
@@ -49,12 +51,16 @@ and from what Apple's do when run (`overlays/`); no Apple file is in this reposi
   `UniformTypeIdentifiers.framework`, Swift `Foundation` or a launchd job there.
 
 ## Open
-* `libswiftos`: no `OSLogMessage` interpolation (`Logger.info("...")` does not link), no workgroups; signpost arguments are
-  recorded as one string.
+* `libswiftos` metrics: `libsystem`'s `_os_metric_*_create_impl` and `os_metric_dimensions_add` do not take the arguments
+  Apple's library passes (group, label, dimensions, type, level, bins, interval, flags; dimensions, key, value).  They have
+  to change there before a program's metrics work on FreeBSD.
+* As Apple's: `%s` in `os_log` and `os_signpost` takes a Swift `String` (an `NSString`), never a C string, and mask
+  annotations in such a format string are not recorded.
 * `libswiftXPC`: peer requirements are passed to libxpc and have no test with signed peers; `XPCListener` rejects a peer by
   cancelling its connection.
-* `libswiftUniformTypeIdentifiers`: the underscored queries are missing; Apple also writes `constantIndex` when it encodes a
-  core type, ours does not.
+* `libswiftUniformTypeIdentifiers`: the underscored members ask the framework's class for methods that our
+  `UniformTypeIdentifiers.framework` does not have yet (`_constantIndex`, `_typeWithIdentifier:constantIndex:error:`,
+  `_parentTypes` and the others in `overlays/uttype/shim.h`); encoding and decoding a `UTType` needs the first two.
 * `libswiftCore` links CoreFoundation normally, where Apple delay-initialises it: with a delayed one a program that only retains
   Blocks crashes, because nothing has given the Block classes their methods.
 * `UniformTypeIdentifiers` overlay needs Swift `Foundation` (`URL`, `URLResourceValues`), as Apple's does.

@@ -21,6 +21,13 @@ Everything in `overlays/` and `cmake/` is ours (BSD-2-Clause).  The `os`, `XPC` 
 from the export names of Apple's libraries, the public API they describe, and observation of what Apple's libraries do on macOS
 26.7.2: the XPC `Codable` message layout from the dictionaries a launchd service received (`tests/xpc.swift` checks it against
 Apple's both ways), the behaviour of `XPCDictionary`, `XPCArray`, sessions, listeners and error messages from the programs
-`tests/xpcvalues.swift` and `tests/xpcspi.swift` run with Apple's library, the UniformTypeIdentifiers constants from the identifiers printed by a program linked to Apple's library.
+`tests/xpcvalues.swift` and `tests/xpcspi.swift` run with Apple's library, the UniformTypeIdentifiers constants from the identifiers printed by a program linked to Apple's library.  The `os` overlay
+declares what Apple's public interface declares, with the same attributes (that is the ABI), in code written here.  The design
+of the interpolation types is that of the published prototype `stdlib/private/OSLog` of the Swift project (Apache-2.0 with
+Runtime Library Exception); the inlinable bodies, which are part of the ABI, do step by step what the interface shows Apple's
+to do.  What the interface does not show (metrics, the C entry points and the argument buffer, hardware colours, coding) comes from
+disassembling Apple's libraries and from running them (`tests/osmessages.swift`, `tests/osspi.swift`, `tests/uttypespi.swift`).
+The treatment of `%s` and `%m` in the argument encoder follows what the published overlay of Swift 5.0
+(`stdlib/public/SDK/os/format.m`, Apache-2.0) did and Apple's library still does; no code of it is copied.
 
 No file of Apple's is in this repository.  The Mac's SDK and libraries are used at build and test time only.
