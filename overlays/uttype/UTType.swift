@@ -31,27 +31,105 @@ extension UTTagClass {
 
 extension UTTagClass: CustomDebugStringConvertible {}
 
-extension UTTagClass: Codable {
-	public init(from decoder: any Decoder) throws {
-		self.init(rawValue: try decoder.singleValueContainer().decode(String.self))
-	}
-	public func encode(to encoder: any Encoder) throws {
-		var c = encoder.singleValueContainer()
-		try c.encode(rawValue)
+extension Encoder {
+	// A lone string is written for a value, except at the top of a property list, which has to be a container:
+	// false then, and the caller writes a dictionary.
+	fileprivate func encodeSingleValueSafely(_ value: String) throws -> Bool {
+		if codingPath.isEmpty && String(describing: type(of: self)).hasPrefix("__PlistEncoder") {
+			return false
+		}
+		var c = singleValueContainer()
+		try c.encode(value)
+		return true
 	}
 }
 
-/// The enclosure colour of a device.  There is no such hardware here: the current colour is none.
-public enum UTHardwareColor: Hashable, Codable, Sendable {
-	case indexed(Int32)
-	case rgb(UInt8, UInt8, UInt8)
+extension UTTagClass: Codable {
+	private enum CodingKeys: String, CodingKey { case tagClass }
 
-	public static var currentEnclosureColor: UTHardwareColor? { nil }
+	public init(from decoder: any Decoder) throws {
+		if let c = try? decoder.container(keyedBy: CodingKeys.self) {
+			self.init(rawValue: try c.decode(String.self, forKey: .tagClass))
+		} else {
+			self.init(rawValue: try decoder.singleValueContainer().decode(String.self))
+		}
+	}
+	public func encode(to encoder: any Encoder) throws {
+		if try encoder.encodeSingleValueSafely(rawValue) { return }
+		var c = encoder.container(keyedBy: CodingKeys.self)
+		try c.encode(rawValue, forKey: .tagClass)
+	}
+}
+
+/// The enclosure colour of a device.
+public enum UTHardwareColor: Hashable, Sendable {
+	case rgb(UInt8, UInt8, UInt8)
+	case indexed(Int32)
+
+	public static var currentEnclosureColor: UTHardwareColor? {
+		var color = PearHardwareColor()
+		return pear_ut_current_color(&color) ? UTHardwareColor(color) : nil
+	}
+
+	internal init(_ color: PearHardwareColor) {
+		if color.type == 1 {
+			self = .indexed(color.value.index)
+		} else {
+			self = .rgb(color.value.rgb.r, color.value.rgb.g, color.value.rgb.b)
+		}
+	}
+
+	internal var cValue: PearHardwareColor {
+		var color = PearHardwareColor()
+		switch self {
+		case .indexed(let index):
+			color.type = 1
+			color.value.index = index
+		case .rgb(let r, let g, let b):
+			color.value.rgb.r = r
+			color.value.rgb.g = g
+			color.value.rgb.b = b
+		}
+		return color
+	}
+}
+
+extension UTHardwareColor: Codable {
+	private enum _CodingKey: String, CodingKey {
+		case rgb
+		case index
+	}
+
+	public init(from decoder: any Decoder) throws {
+		let c = try decoder.container(keyedBy: _CodingKey.self)
+		if let index = try c.decodeIfPresent(Int32.self, forKey: .index) {
+			self = .indexed(index)
+			return
+		}
+		let parts = try c.decode([UInt8].self, forKey: .rgb)
+		guard parts.count == 3 else {
+			throw DecodingError.dataCorruptedError(forKey: .rgb, in: c, debugDescription: "expected three color components")
+		}
+		self = .rgb(parts[0], parts[1], parts[2])
+	}
+
+	public func encode(to encoder: any Encoder) throws {
+		var c = encoder.container(keyedBy: _CodingKey.self)
+		switch self {
+		case .indexed(let index): try c.encode(index, forKey: .index)
+		case .rgb(let r, let g, let b): try c.encode([r, g, b], forKey: .rgb)
+		}
+	}
 }
 
 extension UTType {
 	public init?(_deviceModelCode code: String, enclosureColor: UTHardwareColor?) {
-		self.init(tag: code, tagClass: ._deviceModelCode, conformingTo: nil)
+		if let enclosureColor {
+			guard let r = pear_ut_device(code, enclosureColor.cValue) else { return nil }
+			self.init(object: r)
+		} else {
+			self.init(tag: code, tagClass: ._deviceModelCode, conformingTo: nil)
+		}
 	}
 }
 
@@ -125,18 +203,33 @@ extension UTType: ReferenceConvertible {
 }
 
 extension UTType: Codable {
-	private enum CodingKeys: String, CodingKey { case identifier }
-
-	public func encode(to encoder: any Encoder) throws {
-		var c = encoder.container(keyedBy: CodingKeys.self)
-		try c.encode(identifier, forKey: .identifier)
+	private enum _CodingKeys: String, CodingKey {
+		case identifier
+		case constantIndex
 	}
-	public init(from decoder: any Decoder) throws {
-		let c = try decoder.container(keyedBy: CodingKeys.self)
-		let id = try c.decode(String.self, forKey: .identifier)
-		guard let r = pear_ut_identifier(id) else {
-			throw DecodingError.dataCorruptedError(forKey: .identifier, in: c, debugDescription: "unknown type identifier \(id)")
+
+	// A declared constant says which one it is; any other type is its identifier alone.
+	public func encode(to encoder: any Encoder) throws {
+		let index = ref._constantIndex
+		if index < 0, try encoder.encodeSingleValueSafely(identifier) { return }
+		var c = encoder.container(keyedBy: _CodingKeys.self)
+		try c.encode(identifier, forKey: .identifier)
+		if index >= 0 {
+			try c.encode(index, forKey: .constantIndex)
 		}
+	}
+
+	public init(from decoder: any Decoder) throws {
+		let identifier: String
+		var index = -1
+		if let c = try? decoder.container(keyedBy: _CodingKeys.self) {
+			identifier = try c.decode(String.self, forKey: .identifier)
+			index = try c.decodeIfPresent(Int.self, forKey: .constantIndex) ?? -1
+		} else {
+			identifier = try decoder.singleValueContainer().decode(String.self)
+		}
+		var failure: NSError?
+		guard let r = pear_ut_decoded(identifier, index, &failure) else { throw failure! }
 		self.init(object: r)
 	}
 }
