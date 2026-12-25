@@ -131,7 +131,7 @@ overlay Observation "$obs"/*.swift "$OV/ThreadLocal.o" -enable-experimental-feat
 
 # os, XPC and UniformTypeIdentifiers have no published source: ours (overlays/), with Apple's exported names
 xcrun clang -target x86_64-apple-macosx$TARGET -isysroot "$SDKROOT" -Os -Wall -c "$R/overlays/os/shim.c" -o "$OV/os-shim.o"
-overlay os "$R/overlays/os/os.swift" "$OV/os-shim.o" -I "$R/overlays/os"
+overlay os "$R"/overlays/os/*.swift "$OV/os-shim.o" -I "$R/overlays/os"
 overlay XPC "$R"/overlays/xpc/*.swift -I "$R/overlays/xpc"
 overlay UniformTypeIdentifiers "$R"/overlays/uttype/*.swift -I "$R/overlays/uttype" -framework UniformTypeIdentifiers
 
