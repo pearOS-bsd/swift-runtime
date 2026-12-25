@@ -12,7 +12,7 @@ mkdir -p "$ROOT/usr/lib/swift" "$ROOT/tmp" "$ROOT/dev" "$ROOT/usr/local/bin"
 cp "$L"/*.dylib "$ROOT/usr/lib/swift/" || exit 1
 mounted=; mount | grep -q " $ROOT/dev " || { mount -t devfs devfs "$ROOT/dev" && mounted=1; }
 bad=0
-for n in ${NAMES:-core async regex dispatch darwin observation}; do
+for n in ${NAMES:-core async regex dispatch darwin observation stringregex parallel system}; do
 	cp "$E/$n" "$ROOT/usr/local/bin/" || { bad=1; continue; }
 	rm -f "$ROOT/tmp/loaded.log"
 	DYLD_INSERT_LIBRARIES=${INSERT:-} DYLD_PRINT_LIBRARIES=1 DYLD_PRINT_TO_FILE=/tmp/loaded.log timeout 120 chroot "$ROOT" /usr/local/bin/$n > "$ROOT/tmp/$n.ours" 2> "$ROOT/tmp/$n.err"; st=$?
