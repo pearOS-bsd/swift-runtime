@@ -9,6 +9,8 @@ Swift project's sources (Apache-2.0 with the Runtime Library Exception).
     sh tests/expected.sh OUT                   # on the Mac: the test programs and what they print with Apple's libraries
     sh tools/package.sh WORK OUT               # on the Mac: the archive the image build installs (release swift-6.3.3)
     sh tests/freebsd.sh BUILT DEPS WORK [CACHE] # on a FreeBSD machine of your own: the CI job, with CACHE also with Apple's cache
+    python3 tests/swiftsuite.py upstream/swift OUT            # on the Mac: the executable tests of Swift's own suite
+    python3 tests/swiftsuite-run.py ROOT LIBS OUT             # on FreeBSD: the same products with our libraries
 
 `build.sh` fetches the sources at pinned commits (`PROVENANCE.md`).  Core, Concurrency, StringProcessing and
 Synchronization use the CMake projects of Swift's own `Runtimes/` folder; the Dispatch and ObjectiveC overlays come from
@@ -42,6 +44,17 @@ and from what Apple's do when run (`overlays/`); no Apple file is in this reposi
 ## Tests
 * Six programs built on the Mac (standard library, concurrency, regex, Dispatch, Darwin, Observation) print under darwinator,
   with our libraries and no Apple file, the same lines as on macOS.  The root needs our CoreFoundation and ICU (`tests/run.sh`).
+* `stringregex`, `parallel` and `system` (Unicode and regex behaviour; actors, task groups, atomics and Observation under
+  load; files, processes, signals and libm from Swift) print the same under darwinator as on macOS.  Gamma, Bessel and tan
+  are compared to eight digits: our libm and Apple's differ in the last bits.
+* Swift's own suite (`tests/swiftsuite.py`, weekly CI `suite.yml`; test/stdlib, test/Concurrency/Runtime,
+  test/StringProcessing/Runtime, validation-test/stdlib of swift-6.3.3): 533 programs build on the Mac; 108 do not (they
+  need Swift's Foundation, several source files or compiler internals).  Under darwinator, without Foundation, CoreGraphics
+  and AppKit in the root, all programs that start behave as on macOS but one: `ManagedBuffer.isKnownUniquelyReferenced`,
+  because `[NSArray new]` of our CoreFoundation is not Apple's immortal empty array.  About 45 programs need one of those
+  three frameworks and were not compared.  The suite found one bug below the libraries: darwinator's psynch condition
+  variables woke waiters that no signal was for (fixed; `darwinator/tests/c/cvbarrier.c`).  Programs whose output depends
+  on the order in which tasks finish may differ from run to run.
 * `uttype` and `os` print the same on macOS with our library as with Apple's.  So do `osmessages` (the format string and
   argument buffer of every interpolation, signposts, `OSAllocatedUnfairLock`, work groups), `osspi` (metrics, type layouts)
   and `uttypespi` (the underscored members and the coding), the last two built against the modules here.

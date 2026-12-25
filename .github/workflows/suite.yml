@@ -1,0 +1,79 @@
+# The executable tests of the Swift project's own suite (stdlib, Concurrency, StringProcessing, validation-test), macOS
+# against FreeBSD under darwinator.  Long (some 600 programs, Swift's gyb tests among them), so weekly and by hand.
+name: swift suite
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '0 3 * * 0'
+jobs:
+  mac:
+    runs-on: macos-26-intel
+    timeout-minutes: 300
+    steps:
+      - uses: actions/checkout@v4
+      - name: Use an Xcode with Swift 6.3
+        run: |
+          for x in /Applications/Xcode_26*.app; do
+            if DEVELOPER_DIR=$x/Contents/Developer xcrun swiftc --version 2>/dev/null | grep -q 'Swift version 6\.3'; then
+              echo "DEVELOPER_DIR=$x/Contents/Developer" >> "$GITHUB_ENV"
+            fi
+          done
+      - name: Build the libraries
+        run: sh build.sh "$PWD/work"
+      - name: Test programs, with Apple's libraries
+        run: sh tests/expected.sh work/expected
+      - name: The Swift suite, with Apple's libraries
+        run: SWIFT_CONFIG_INCLUDE="$PWD/work/b/core/include" python3 tests/swiftsuite.py upstream/swift work/suite
+      - uses: actions/checkout@v4
+        with: { repository: pearOS-bsd/darwinator, path: darwinator }
+      - name: Condition variables of darwinator, run with the suite
+        run: |
+          clang -O2 darwinator/tests/c/cvbarrier.c -o work/suite/bin/darwinator_cvbarrier
+          { work/suite/bin/darwinator_cvbarrier; echo; echo "status $?"; } > work/suite/expected/darwinator_cvbarrier
+      - name: Pack
+        run: tar -czf suite.tgz -C work root expected suite/bin suite/expected
+      - uses: actions/upload-artifact@v4
+        with:
+          name: swift-suite
+          path: suite.tgz
+  darwinator:
+    needs: mac
+    runs-on: ubuntu-latest
+    timeout-minutes: 240
+    steps:
+      - uses: actions/checkout@v4
+        with: { path: swift-runtime }
+      - uses: actions/download-artifact@v4
+        with: { name: swift-suite }
+      - uses: actions/checkout@v4
+        with: { repository: pearOS-bsd/libsystem, path: deps/libsystem }
+      - uses: actions/checkout@v4
+        with: { repository: pearOS-bsd/dyld, path: deps/dyld }
+      - uses: actions/checkout@v4
+        with: { repository: pearOS-bsd/darwinator, path: deps/darwinator }
+      - uses: actions/checkout@v4
+        with: { repository: pearOS-bsd/libdispatch, path: deps/libdispatch }
+      - uses: actions/checkout@v4
+        with: { repository: pearOS-bsd/libxpc, path: deps/libxpc }
+      - uses: actions/checkout@v4
+        with: { repository: pearOS-bsd/libcxx, path: deps/libcxx }
+      - uses: actions/checkout@v4
+        with: { repository: pearOS-bsd/libobjc, path: deps/libobjc }
+      - uses: actions/checkout@v4
+        with: { repository: pearOS-bsd/CoreFoundation, path: deps/CoreFoundation }
+      - name: Run the suite with our libraries
+        uses: cross-platform-actions/action@v1.7.0
+        with:
+          operating_system: freebsd
+          version: '14.5'
+          memory: 6G
+          shell: sh
+          run: |
+            set -e
+            sudo pkg install -y git python3 perl5 llvm21 >/dev/null
+            REL="$(freebsd-version -u | sed 's/-p[0-9]*$//')"
+            fetch -q -o /tmp/src.txz "https://download.freebsd.org/releases/amd64/$REL/src.txz"
+            sudo tar -xf /tmp/src.txz -C / usr/src/sys
+            mkdir built && tar -xzf suite.tgz -C built
+            sudo sh swift-runtime/tests/freebsd.sh built deps /tmp/work
+            sudo env INSERT=/usr/lib/libicucore.A.dylib python3 swift-runtime/tests/swiftsuite-run.py /tmp/work/root built/root/usr/lib/swift built/suite
