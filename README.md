@@ -72,8 +72,9 @@ and from what Apple's do when run (`overlays/`); no Apple file is in this reposi
 * XPC under darwinator: all four pairs print the Mac's 18 lines (the test's `launchd` must be the bootstrap one).
 
 ## In the image
-`iso/tools/swift-runtime.sh` installs the release archive into `/usr/lib/swift`; the `wsbsd_macdeps` boot task puts that folder in
+`iso/tools/swift-runtime.sh` installs the release archive into `/usr/lib/swift` on amd64; the `wsbsd_macdeps` boot task puts that folder in
 `DYLD_LIBRARY_PATH`; `pearos.conf` `wsbsd_swift="mac"` removes our files from the boot and the cache's copies are used.
+The arm64 image skips the x86_64 archive at build time.
 
 What cannot coexist with the shared cache:
 * A file of `/usr/lib/swift` alone does not replace the cache's copy: dyld looks at the disk first only when a `DYLD_` path
