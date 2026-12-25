@@ -1,0 +1,1 @@
+module PearXPCShims { header "shim.h" }
