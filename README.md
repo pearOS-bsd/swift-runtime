@@ -63,12 +63,16 @@ and from what Apple's do when run (`overlays/`); no Apple file is in this reposi
   same with either library, as does `additions` (Darwin, ObjectiveC and Dispatch names).
 * FreeBSD with Apple's shared cache (`tests/cache.sh`): the six programs, `uttype`, `os` and `foundation` (Foundation,
   Combine, SwiftUI values) print with our libraries what they print with Apple's.  `plutil` and `dddiagnose` of the Mac too.
-  `swift-inspect` does not start with either (`libswiftRemoteMirror` is not built).  On a booted image Apple's Calculator
-  draws the same window with our libraries as with Apple's, Weather stays alive with both, Clock dies (signal 10) with both.
+  `swift-inspect` needs `libswiftRemoteMirror` (built since 2026-12-25): it starts, but its `dump-*` commands answer
+  "does not have libswiftCore.dylib loaded" for another process (open).
+* Booted image (boot logic of `iso`, 2026-12-25, private VM from the 2026-12-19 root, not an ISO): with
+  `wsbsd_swift="own"` every Mach process maps our files from `/usr/lib/swift`; with `"mac"` none does; the desktop,
+  Calculator, Weather and our Clock run in both.  Apple's Clock (Catalyst) fails with either runtime, not because of
+  Swift: UIKitMacHelper asserts "_mainSceneIdentifier should have been set by now!" (see `iso` notes).
 * XPC under darwinator: all four pairs print the Mac's 18 lines (the test's `launchd` must be the bootstrap one).
 
 ## In the image
-`iso/tools/swift-runtime.sh` installs the release archive into `/usr/lib/swift`; `rc.d/wsbsd_macdeps` puts that folder in
+`iso/tools/swift-runtime.sh` installs the release archive into `/usr/lib/swift`; the `wsbsd_macdeps` boot task puts that folder in
 `DYLD_LIBRARY_PATH`; `pearos.conf` `wsbsd_swift="mac"` removes our files from the boot and the cache's copies are used.
 
 What cannot coexist with the shared cache:
@@ -92,8 +96,9 @@ What cannot coexist with the shared cache:
 * `libswiftCore` links CoreFoundation normally, where Apple delay-initialises it: with a delayed one a program that only retains
   Blocks crashes, because nothing has given the Block classes their methods.
 * `UniformTypeIdentifiers` overlay needs Swift `Foundation` (`URL`, `URLResourceValues`), as Apple's does.
-* No ISO has been built with them yet; arm64 not built; `libswiftRemoteMirror` and the other libraries of `/usr/lib/swift`
-  that programs of the sample do not import are not built.
+* No ISO has been built with them yet; arm64 not built; the other libraries of `/usr/lib/swift` that programs of the
+  sample do not import are not built (CompatibilitySpan, CreateML, IdentityLookup, MetricKit, Network, ShazamKit,
+  SoundAnalysis, Virtualization).
 
 ## What applications import
 Names imported from `libswift*` by 17 programs of the macOS desktop and by 5 third-party or large applications (2026-12-25):
