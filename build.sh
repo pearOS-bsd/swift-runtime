@@ -61,7 +61,7 @@ step() { # name source arguments...
 if [ -z "$OVERLAYS_ONLY" ]; then
 # -D before -C wins over the cache file
 step core "$RT/Core" -DSwiftCore_ENABLE_STRICT_AVAILABILITY=OFF -DSwiftCore_ENABLE_RUNTIME_FUNCTION_COUNTERS=OFF \
-	-DSwiftCore_ENABLE_CONCURRENCY=ON -DCMAKE_PROJECT_INCLUDE="$R/cmake/concurrency-extra.cmake" -DSwiftCore_VENDOR_MODULE_DIR="$R/cmake" -DSwiftCore_TARGET_VARIANT_DEPLOYMENT_TARGET=$TARGET \
+	-DSwiftCore_ENABLE_CONCURRENCY=ON -DSwiftCore_ENABLE_REMOTE_MIRROR=ON -DCMAKE_PROJECT_INCLUDE="$R/cmake/concurrency-extra.cmake" -DSwiftCore_VENDOR_MODULE_DIR="$R/cmake" -DSwiftCore_TARGET_VARIANT_DEPLOYMENT_TARGET=$TARGET \
 	-C "$RT/Core/cmake/caches/Vendors/Apple/x86_64-MacOSX.cmake"
 # the supplemental libraries are projects of their own on top of the core build
 sup() { # name project prefix arguments...
