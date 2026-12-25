@@ -20,7 +20,7 @@ fetch swift swiftlang/swift 064859e41d68596f486c5d724401cb370f260409
 fetch swift-experimental-string-processing swiftlang/swift-experimental-string-processing efe8986824694c53fd5e94a4c634f20b3682baeb
 # the Darwin overlays (Dispatch, ObjectiveC, CoreFoundation) were last published in Swift 5.3; their ABI is stable
 [ -d "$U/swift-5.3/.git" ] || git -c advice.detachedHead=false clone -q --depth 1 --filter=blob:none --sparse -b swift-5.3.3-RELEASE https://github.com/swiftlang/swift.git "$U/swift-5.3"
-git -C "$U/swift-5.3" sparse-checkout set stdlib/public/Darwin stdlib/public/SwiftShims
+git -C "$U/swift-5.3" sparse-checkout set stdlib/public/Darwin stdlib/public/Platform stdlib/public/SwiftShims
 h=$(git -C "$U/swift-5.3" rev-parse HEAD)
 [ "$h" = a51d2fefc70a41cf765853739c5037c182bdaad9 ] || { echo "swift-5.3 is at $h" >&2; exit 1; }
 
@@ -50,7 +50,7 @@ step() { # name source arguments...
 
 # -D before -C wins over the cache file
 step core "$RT/Core" -DSwiftCore_ENABLE_STRICT_AVAILABILITY=OFF -DSwiftCore_ENABLE_RUNTIME_FUNCTION_COUNTERS=OFF \
-	-DSwiftCore_ENABLE_CONCURRENCY=ON -DSwiftCore_TARGET_VARIANT_DEPLOYMENT_TARGET=$TARGET \
+	-DSwiftCore_ENABLE_CONCURRENCY=ON -DSwiftCore_VENDOR_MODULE_DIR="$R/cmake" -DSwiftCore_TARGET_VARIANT_DEPLOYMENT_TARGET=$TARGET \
 	-C "$RT/Core/cmake/caches/Vendors/Apple/x86_64-MacOSX.cmake"
 # the supplemental libraries are projects of their own on top of the core build
 sup() { # name project prefix arguments...
@@ -70,13 +70,26 @@ for m in Dispatch ObjectiveC CoreFoundation; do
 	cp "$old/SwiftShims/${m}OverlayShims.h" "$OV/shims/"
 	printf 'module _Swift%sOverlayShims { header "%sOverlayShims.h" }\n' $m $m
 done > "$OV/shims/module.modulemap"
+gyb() { python3 "$U/swift/utils/gyb" -DCMAKE_SIZEOF_VOID_P=8 --line-directive= "$@"; }
 overlay() { # name arguments...
 	n=$1; shift
 	xcrun swiftc -target x86_64-apple-macosx$TARGET -sdk "$SDKROOT" -O -wmo -enable-library-evolution -parse-as-library -emit-library \
 		-I "$OV/shims" -L "$OUT" -module-cache-path "$OV/modules" -module-name $n -module-link-name swift$n \
-		-Xlinker -install_name -Xlinker /usr/lib/swift/libswift$n.dylib -o "$OUT/libswift$n.dylib" "$@" > "$W/overlay-$n.log" 2>&1 ||
+		-autolink-force-load -Xlinker -install_name -Xlinker /usr/lib/swift/libswift$n.dylib -o "$OUT/libswift$n.dylib" "$@" > "$W/overlay-$n.log" 2>&1 ||
 		{ grep -m10 -A4 'error:' "$W/overlay-$n.log" >&2; exit 1; }
 }
+# The Darwin family.  Every name says Darwin, as before Apple split the module.
+gyb -o "$OV/float.swift" "$U/swift/stdlib/public/ClangOverlays/float.swift.gyb"
+overlay _Builtin_float "$OV/float.swift" -module-abi-name Darwin
+gyb -o "$OV/tgmath.swift" "$U/swift/stdlib/public/Platform/tgmath.swift.gyb"
+{ printf '@_exported import _DarwinFoundation1\nimport _DarwinFoundation1._errno\nimport _DarwinFoundation1._math\n'; cat "$U/swift/stdlib/public/Platform/POSIXError.swift"; } > "$OV/POSIXError.swift"
+overlay _DarwinFoundation1 "$OV/POSIXError.swift" "$OV/tgmath.swift" -module-abi-name Darwin
+overlay _DarwinFoundation2 "$R/overlays/Stdio.swift" -module-abi-name Darwin
+overlay _DarwinFoundation3 "$R/overlays/Signal.swift" -module-abi-name Darwin
+python3 "$R/overlays/darwin_split.py" "$old/Platform/Platform.swift" "$OV/Platform.swift"
+overlay Darwin "$OV/Platform.swift" "$old/Platform/TiocConstants.swift" "$R/overlays/DarwinMapFailed.swift" \
+	$(for l in _Builtin_float _DarwinFoundation1 _DarwinFoundation2 _DarwinFoundation3; do echo "-Xlinker -reexport_library -Xlinker $OUT/libswift$l.dylib"; done)
+
 overlay ObjectiveC "$old/Darwin/ObjectiveC/ObjectiveC.swift"
 # CGFloat moved from the CoreGraphics overlay into CoreFoundation's in the SDK
 python3 "$U/swift/utils/gyb" -DCMAKE_SIZEOF_VOID_P=8 --line-directive= -o "$OV/CGFloat.swift" "$old/Darwin/CoreGraphics/CGFloat.swift.gyb"
@@ -90,5 +103,16 @@ xcrun clang++ -target x86_64-apple-macosx$TARGET -isysroot "$SDKROOT" -Os -std=c
 rm -rf "$OV/Dispatch"; cp -R "$old/Darwin/Dispatch" "$OV/Dispatch"
 for p in "$R"/patches/dispatch-*.patch; do patch -s -d "$OV/Dispatch" -p1 < "$p"; done
 overlay Dispatch "$OV"/Dispatch/*.swift "$OV/Dispatch.o" -Xfrontend -disable-autolink-framework -Xfrontend Combine -Xlinker -weak_framework -Xlinker Combine
+
+obs=$U/swift/stdlib/public/Observation/Sources/Observation
+xcrun clang++ -target x86_64-apple-macosx$TARGET -isysroot "$SDKROOT" -Os -std=c++17 -fno-rtti -fno-exceptions -I "$U/swift/include" \
+	-I "$U/swift/stdlib/include" -I "$U/swift/stdlib/public/SwiftShims" -I "$W/b/core/include" -c "$obs/ThreadLocal.cpp" -o "$OV/ThreadLocal.o"
+overlay Observation "$obs"/*.swift "$OV/ThreadLocal.o" -enable-experimental-feature Macros -enable-experimental-feature ExtensionMacros
+
+# os, XPC and UniformTypeIdentifiers have no published source: ours (overlays/), with Apple's exported names
+xcrun clang -target x86_64-apple-macosx$TARGET -isysroot "$SDKROOT" -Os -Wall -c "$R/overlays/os/shim.c" -o "$OV/os-shim.o"
+overlay os "$R/overlays/os/os.swift" "$OV/os-shim.o" -I "$R/overlays/os"
+overlay XPC "$R"/overlays/xpc/*.swift -I "$R/overlays/xpc"
+overlay UniformTypeIdentifiers "$R"/overlays/uttype/*.swift -I "$R/overlays/uttype" -framework UniformTypeIdentifiers
 
 echo "done: $(ls "$OUT"/*.dylib | wc -l | tr -d ' ') libraries in $OUT"
