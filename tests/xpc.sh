@@ -2,7 +2,7 @@
 # SPDX-License-Identifier: BSD-2-Clause
 # macOS: runs tests/xpc.swift as a launchd job and its client, with Apple's libswiftXPC or ours at either end.
 #   sh tests/xpc.sh LIBDIR     prints one line per combination; "apple apple" is the reference
-L=$(cd "$1" && pwd); T=$(cd "$(dirname "$0")" && pwd); D=/tmp/swxpc; L1=org.pearos.test.swiftxpc; U=gui/$(id -u)
+L=$(cd "$1" && pwd); T=$(cd "$(dirname "$0")" && pwd); D=/tmp/swxpc; L1=org.pearos.test.swiftxpc; U=gui/$(id -u); launchctl print $U >/dev/null 2>&1 || U=user/$(id -u)
 mkdir -p $D && xcrun swiftc -suppress-warnings "$T/xpc.swift" -o $D/xpc || exit 1
 for server in apple ours; do
 	env=; [ $server = ours ] && env="<key>EnvironmentVariables</key><dict><key>DYLD_LIBRARY_PATH</key><string>$L</string></dict>"

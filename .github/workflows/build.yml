@@ -20,6 +20,8 @@ jobs:
         run: sh build.sh "$PWD/work"
       - name: Export names against Apple's
         run: sh tools/exports.sh work/root/usr/lib/swift work/exports | tee -a "$GITHUB_STEP_SUMMARY"
+      - name: Own overlays (uttype, os, XPC) behave as Apple's
+        run: sh tests/overlays.sh work/root/usr/lib/swift
       - name: Test programs, with Apple's libraries
         run: sh tests/expected.sh work/expected
       - uses: actions/upload-artifact@v4
@@ -72,7 +74,7 @@ jobs:
             git clone -q --depth 1 --filter=blob:none --sparse -b "llvmorg-$v" https://github.com/llvm/llvm-project /tmp/llvm
             git -C /tmp/llvm sparse-checkout set libcxx/include libcxx/src libcxxabi/include libcxxabi/src libunwind/include libunwind/src libc compiler-rt/include compiler-rt/lib/builtins
             sh libsystem/tools/full.sh "$PWD/dyld" /tmp/oss /tmp/root "$PWD/libdispatch" "$PWD/libxpc" "$PWD/libcxx" /tmp/llvm "$PWD/libobjc" > build.log 2>&1 || { tail -60 build.log; exit 1; }
-            # CoreFoundation and ICU of ours, for the Dispatch test (tests/run.sh says why)
+            # CoreFoundation and ICU of ours: libswiftCore loads CoreFoundation, which finds ICU in the flat namespace
             CC=/usr/local/llvm21/bin/clang python3 CoreFoundation/tools/build.py /tmp/cf --apple-branches --work /tmp/oss >> build.log 2>&1 || { tail -60 build.log; exit 1; }
             fetch -q -o /tmp/icu.tgz https://github.com/pearOS-bsd/thirdparty/releases/download/icu-78.1/libicucore-pearos-x86_64.tar.gz
             fetch -q -o /tmp/icudata.tgz https://github.com/pearOS-bsd/thirdparty/releases/download/icu-78.1/icu-data-78.1.tar.gz
@@ -82,6 +84,6 @@ jobs:
             sudo cp /tmp/icu/*.dat /tmp/icu/*.txt /tmp/root/usr/share/icu/
             sudo cp /tmp/cf/CoreFoundation /tmp/root/System/Library/Frameworks/CoreFoundation.framework/Versions/A/
             sudo sysctl kern.darwinator.dyld=1 kern.darwinator.use_cache=0
-            chmod +x built/expected/core built/expected/async built/expected/regex built/expected/dispatch
-            sudo env INSERT=/usr/lib/libicucore.A.dylib:/System/Library/Frameworks/CoreFoundation.framework/Versions/A/CoreFoundation \
+            for n in core async regex dispatch darwin observation; do chmod +x built/expected/$n; done
+            sudo env INSERT=/usr/lib/libicucore.A.dylib \
               sh swift-runtime/tests/run.sh /tmp/root "$PWD/built/root/usr/lib/swift" "$PWD/built/expected"
