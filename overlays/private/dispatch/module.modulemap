@@ -1,0 +1,5 @@
+module DispatchPrivate {
+	header "dispatch/source_private.h"
+	header "dispatch/swift_concurrency_private.h"
+	export *
+}

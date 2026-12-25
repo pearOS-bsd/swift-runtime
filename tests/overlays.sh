@@ -4,8 +4,8 @@
 #   sh tests/overlays.sh LIBDIR     LIBDIR holds the dylibs of build.sh
 L=$(cd "$1" && pwd); T=$(cd "$(dirname "$0")" && pwd); D=/tmp/swoverlays; mkdir -p $D
 bad=0
-for t in uttype os; do
-	xcrun swiftc -suppress-warnings "$T/$t.swift" -o $D/t_$t || exit 1
+for t in uttype os additions; do
+	xcrun swiftc -suppress-warnings -target x86_64-apple-macosx26.0 "$T/$t.swift" -o $D/t_$t || exit 1
 	$D/t_$t > $D/$t.apple 2>/dev/null || bad=1
 	DYLD_LIBRARY_PATH=$L $D/t_$t > $D/$t.ours 2>/dev/null || bad=1
 	if cmp -s $D/$t.apple $D/$t.ours; then echo "$t: same"; else bad=1; echo "$t: DIFFERENT"; diff $D/$t.apple $D/$t.ours | head; fi
