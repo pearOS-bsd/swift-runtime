@@ -7,7 +7,13 @@
 import Darwin
 import XPC
 import PearXPCShims
-import Foundation
+
+// Foundation is not linked, as Apple's library does not: Data is known by its name and read as the bytes it is.
+private func bytesOfData(_ value: any Encodable) -> [UInt8]? {
+	guard String(reflecting: type(of: value)) == "Foundation.Data", let bytes = value as? any Sequence else { return nil }
+	func array<S: Sequence>(_ s: S) -> [UInt8]? { Array(s) as? [UInt8] }
+	return array(bytes)
+}
 
 private enum Tag: UInt8 {
 	case null = 0x00, isTrue, isFalse, string, float, double, int, int8, int16, int32, int64, uint, uint8, uint16, uint32, uint64
@@ -34,7 +40,7 @@ private final class Node {
 private final class EncoderState {
 	var nodes: [Node] = []
 	var pending: [(Int, any Encodable, [CodingKey])] = []
-	var outOfLine: [Data] = []
+	var outOfLine: [[UInt8]] = []
 
 	func newNode() -> Int {
 		nodes.append(Node())
@@ -52,7 +58,7 @@ private final class EncoderState {
 		while i < pending.count {
 			let (index, value, path) = pending[i]
 			i += 1
-			if let data = value as? Data {
+			if let data = bytesOfData(value) {
 				nodes[index].kind = unkeyedKind
 				nodes[index].bytes.put(.outOfLine)
 				nodes[index].bytes.put(UInt32(outOfLine.count))
@@ -350,25 +356,23 @@ private func parse(_ b: [UInt8]) throws -> [Object] {
 
 private final class DecoderState {
 	let objects: [Object]
-	let outOfLine: [Data]
-	init(objects: [Object], outOfLine: [Data]) {
+	let outOfLine: [[UInt8]]
+	init(objects: [Object], outOfLine: [[UInt8]]) {
 		self.objects = objects
 		self.outOfLine = outOfLine
 	}
 
 	func decode<T: Decodable>(_ type: T.Type, _ value: Value, _ path: [CodingKey]) throws -> T {
-		if case .ref(let n) = value {
-			guard n < objects.count, path.count < 512 else { throw corrupt("bad reference") }
-			if T.self == Data.self, case .outOfLine(let d)? = objects[n].values.first, d < outOfLine.count {
-				return outOfLine[d] as! T
-			}
-			return try T(from: WireDecoder(state: self, object: objects[n], codingPath: path))
-		}
+		if case .ref = value { return try T(from: try object(value, path)) }
 		return try T(from: WireDecoder(state: self, object: Object(kind: singleKind, values: [value]), codingPath: path))
 	}
 	func object(_ value: Value, _ path: [CodingKey]) throws -> WireDecoder {
-		guard case .ref(let n) = value, n < objects.count else { throw corrupt("not a container") }
-		return WireDecoder(state: self, object: objects[n], codingPath: path)
+		guard case .ref(let n) = value, n < objects.count, path.count < 512 else { throw corrupt("not a container") }
+		var object = objects[n]
+		if object.kind == unkeyedKind, case .outOfLine(let d)? = object.values.first, d < outOfLine.count {
+			object.values = outOfLine[d].map { .unsigned(UInt64($0)) }
+		}
+		return WireDecoder(state: self, object: object, codingPath: path)
 	}
 }
 
@@ -552,16 +556,15 @@ public func _pearXPCDecode<T: Decodable>(_ type: T.Type, from message: xpc_objec
 	guard xpc_get_type(message) == pear_XPC_TYPE_DICTIONARY(), let p = xpc_dictionary_get_data(message, "_CodableBody", &n) else {
 		throw corrupt("not a Codable message")
 	}
-	var outOfLine: [Data] = []
+	var outOfLine: [[UInt8]] = []
 	if let a = xpc_dictionary_get_value(message, "_CodableOutOfLine"), xpc_get_type(a) == pear_XPC_TYPE_ARRAY() {
 		for i in 0..<xpc_array_get_count(a) {
 			var len = 0
 			let d = xpc_array_get_data(a, i, &len)
-			outOfLine.append(d.map { Data(bytes: $0, count: len) } ?? Data())
+			outOfLine.append(d.map { Array(UnsafeRawBufferPointer(start: $0, count: len)) } ?? [])
 		}
 	}
 	let objects = try parse(Array(UnsafeRawBufferPointer(start: p, count: n)))
 	let state = DecoderState(objects: objects, outOfLine: outOfLine)
-	if T.self == Data.self { return try state.decode(type, .ref(0), []) }
-	return try T(from: WireDecoder(state: state, object: objects[0], codingPath: []))
+	return try state.decode(type, .ref(0), [])
 }

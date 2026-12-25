@@ -27,7 +27,7 @@ def drop_blocks(text, marker):
     return "\n".join(res)
 
 
-text = drop_blocks(text, r"public var (stdin|SIG_DFL)\b")
+text = drop_blocks(text, r"public var (stdin|SIG_DFL|errno)\b")
 open(sys.argv[2], "w").write(text + "\n")
 
 # the 5.3 shim for environ is not in today's SDK: crt_externs says the same

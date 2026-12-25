@@ -4,7 +4,6 @@ import Darwin
 import XPC
 import PearXPCShims
 import Dispatch
-import Foundation
 
 public struct XPCReceivedMessage {
 	internal let message: xpc_object_t

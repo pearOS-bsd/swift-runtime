@@ -82,27 +82,29 @@ overlay() { # name arguments...
 gyb -o "$OV/float.swift" "$U/swift/stdlib/public/ClangOverlays/float.swift.gyb"
 overlay _Builtin_float "$OV/float.swift" -module-abi-name Darwin
 gyb -o "$OV/tgmath.swift" "$U/swift/stdlib/public/Platform/tgmath.swift.gyb"
-{ printf '@_exported import _DarwinFoundation1\nimport _DarwinFoundation1._errno\nimport _DarwinFoundation1._math\n'; cat "$U/swift/stdlib/public/Platform/POSIXError.swift"; } > "$OV/POSIXError.swift"
-overlay _DarwinFoundation1 "$OV/POSIXError.swift" "$OV/tgmath.swift" -module-abi-name Darwin
+# POSIXErrorCode and MachErrorCode for Apple are in the 5.3 sources only
+{ printf '@_exported import _DarwinFoundation1\nimport _DarwinFoundation1._errno\nimport _DarwinFoundation1._math\n'; cat "$old/Platform/POSIXError.swift"; } > "$OV/POSIXError.swift"
+{ cat "$OV/POSIXError.swift" | sed -n 1,3p; cat "$R/overlays/Math64.swift"; } > "$OV/Math64.swift"
+overlay _DarwinFoundation1 "$OV/POSIXError.swift" "$OV/tgmath.swift" "$OV/Math64.swift" -module-abi-name Darwin
 overlay _DarwinFoundation2 "$R/overlays/Stdio.swift" -module-abi-name Darwin
 overlay _DarwinFoundation3 "$R/overlays/Signal.swift" -module-abi-name Darwin
 python3 "$R/overlays/darwin_split.py" "$old/Platform/Platform.swift" "$OV/Platform.swift"
-overlay Darwin "$OV/Platform.swift" "$old/Platform/TiocConstants.swift" "$R/overlays/DarwinMapFailed.swift" \
+overlay Darwin "$OV/Platform.swift" "$old/Platform/TiocConstants.swift" "$R/overlays/DarwinMapFailed.swift" "$old/Platform/MachError.swift" \
 	$(for l in _Builtin_float _DarwinFoundation1 _DarwinFoundation2 _DarwinFoundation3; do echo "-Xlinker -reexport_library -Xlinker $OUT/libswift$l.dylib"; done)
 
 overlay ObjectiveC "$old/Darwin/ObjectiveC/ObjectiveC.swift"
 # CGFloat moved from the CoreGraphics overlay into CoreFoundation's in the SDK
 python3 "$U/swift/utils/gyb" -DCMAKE_SIZEOF_VOID_P=8 --line-directive= -o "$OV/CGFloat.swift" "$old/Darwin/CoreGraphics/CGFloat.swift.gyb"
 sed -i "" "s/^@_exported import CoreGraphics$/@_exported import CoreFoundation/" "$OV/CGFloat.swift"
-# Apple's names say CoreGraphics
-perl -pi -e 's/^((?:\@frozen\s+)?public struct CGFloat\b)/\@available(macOS 10.9, *)\n\@_originallyDefinedIn(module: "CoreGraphics", macOS 26.0)\n$1/' "$OV/CGFloat.swift"
+# Apple's names say CoreGraphics, for the type and for every extension in this file
+perl -pi -e 's/^(?=(?:\@frozen\s+)?public struct CGFloat\b|(?:public )?extension\b)/\@available(macOS 10.9, *)\n\@_originallyDefinedIn(module: "CoreGraphics", macOS 26.0)\n/' "$OV/CGFloat.swift"
 overlay CoreFoundation "$old/Darwin/CoreFoundation/CoreFoundation.swift" "$OV/CGFloat.swift" -framework CoreFoundation
 xcrun clang++ -target x86_64-apple-macosx$TARGET -isysroot "$SDKROOT" -Os -std=c++17 -I "$U/swift/include" -I "$U/swift/stdlib/include" \
 	-I "$U/swift/stdlib/public/SwiftShims" -I "$W/b/core/include" -c "$old/Darwin/Dispatch/Dispatch.mm" -o "$OV/Dispatch.o"
 # the 26 SDK has names the 5.3 sources lack: patched on a copy
 rm -rf "$OV/Dispatch"; cp -R "$old/Darwin/Dispatch" "$OV/Dispatch"
 for p in "$R"/patches/dispatch-*.patch; do patch -s -d "$OV/Dispatch" -p1 < "$p"; done
-overlay Dispatch "$OV"/Dispatch/*.swift "$OV/Dispatch.o" -Xfrontend -disable-autolink-framework -Xfrontend Combine -Xlinker -weak_framework -Xlinker Combine
+overlay Dispatch "$OV"/Dispatch/*.swift "$R/overlays/DispatchExtra.swift" "$OV/Dispatch.o" -Xfrontend -disable-autolink-framework -Xfrontend Combine -Xlinker -weak_framework -Xlinker Combine
 
 obs=$U/swift/stdlib/public/Observation/Sources/Observation
 xcrun clang++ -target x86_64-apple-macosx$TARGET -isysroot "$SDKROOT" -Os -std=c++17 -fno-rtti -fno-exceptions -I "$U/swift/include" \
