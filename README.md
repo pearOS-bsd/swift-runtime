@@ -8,7 +8,7 @@ Swift project's sources (Apache-2.0 with the Runtime Library Exception).
     sh tests/expected.sh OUT                   # on the Mac: the test programs and what they print with Apple's libraries
     sh tests/run.sh ROOT LIBS OUT              # on FreeBSD under darwinator (use_cache=0): the same programs with our libraries
 
-`build.sh` fetches the sources at pinned commits (`upstream/PROVENANCE.md`).  Core, Concurrency, StringProcessing and
+`build.sh` fetches the sources at pinned commits (`PROVENANCE.md`).  Core, Concurrency, StringProcessing and
 Synchronization use the CMake projects of Swift's own `Runtimes/` folder; the Dispatch, ObjectiveC and CoreFoundation overlays
 are built from the Swift 5.3 sources, the last published (changes of ours: `patches/`).
 

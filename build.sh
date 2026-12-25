@@ -3,7 +3,7 @@
 # Swift runtime libraries of /usr/lib/swift, x86_64 macOS, from the Swift project's sources with Apple's install names.
 # Runs on macOS with the Command Line Tools (or Xcode) of the Swift release named below.
 #   sh build.sh [WORK]          result: WORK/root/usr/lib/swift/*.dylib (WORK defaults to ./work)
-# The sources are fetched into upstream/ at the commits of upstream/PROVENANCE.md and are not committed.
+# The sources are fetched into upstream/ at the commits of PROVENANCE.md and are not committed.
 set -e
 R=$(cd "$(dirname "$0")" && pwd)
 mkdir -p "${1:-$R/work}"; W=$(cd "${1:-$R/work}" && pwd)
