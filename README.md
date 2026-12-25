@@ -66,16 +66,16 @@ What cannot coexist with the shared cache:
 * Any other file at a cache path (the ELF stand-ins of the frameworks) must move away, as `hide_elf` does.
 
 ## Open
-* `libswiftos` metrics: `libsystem`'s `_os_metric_*_create_impl` and `os_metric_dimensions_add` do not take the arguments
-  Apple's library passes (group, label, dimensions, type, level, bins, interval, flags; dimensions, key, value).  They have
-  to change there before a program's metrics work on FreeBSD.
+* `libswiftos` metrics: `libsystem`'s metrics take Apple's arguments now (checked on macOS and, in C, on FreeBSD); the Swift
+  programs have not been run there.  `os_workgroup_*` resolve from our libdispatch through libSystem (FreeBSD), but
+  `os_workgroup_max_parallel_threads` answers 0: darwinator does not implement `bsdthread_ctl`'s parallelism query.
 * As Apple's: `%s` in `os_log` and `os_signpost` takes a Swift `String` (an `NSString`), never a C string, and mask
   annotations in such a format string are not recorded.
 * `libswiftXPC`: peer requirements are passed to libxpc and have no test with signed peers; `XPCListener` rejects a peer by
   cancelling its connection.
-* `libswiftUniformTypeIdentifiers`: the underscored members ask the framework's class for methods that our
-  `UniformTypeIdentifiers.framework` does not have yet (`_constantIndex`, `_typeWithIdentifier:constantIndex:error:`,
-  `_parentTypes` and the others in `overlays/uttype/shim.h`); encoding and decoding a `UTType` needs the first two.
+* `libswiftUniformTypeIdentifiers`: the framework built by the `SDK` repository (`build-uttype.sh`) has the underscored
+  members; `tests/uttype.swift` prints the same on it as on Apple's (macOS), `tests/uttypespi.swift` differs in a few
+  translated kind strings.  Not yet run on FreeBSD.
 * `libswiftCore` links CoreFoundation normally, where Apple delay-initialises it: with a delayed one a program that only retains
   Blocks crashes, because nothing has given the Block classes their methods.
 * `UniformTypeIdentifiers` overlay needs Swift `Foundation` (`URL`, `URLResourceValues`), as Apple's does.
