@@ -24,7 +24,7 @@ and from what Apple's do when run (`overlays/`); no Apple file is in this reposi
 |---|---|---|---|
 | libswiftCore | 14899 | 14707 (98.7 %) | 0 |
 | libswiftSwiftOnoneSupport | 1365 | 1365 | 0 |
-| libswift_Concurrency | 1318 | 1318 | 1 (`swift_task_isCancelledWithFlags`) |
+| libswift_Concurrency | 1318 | 1318, and `swift_task_isCancelledWithFlags` | 0 |
 | libswift_StringProcessing, libswift_RegexParser, libswiftRegexBuilder | 3137 | 3137 | 0 |
 | libswiftSynchronization | 226 | 226 | 0 |
 | libswiftObservation | 50 | 50 | 0 |
