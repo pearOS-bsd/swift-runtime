@@ -210,7 +210,7 @@ extension UTType: Codable {
 
 	// A declared constant says which one it is; any other type is its identifier alone.
 	public func encode(to encoder: any Encoder) throws {
-		let index = ref._constantIndex
+		let index = pear_ut_constant_index(ref)
 		if index < 0, try encoder.encodeSingleValueSafely(identifier) { return }
 		var c = encoder.container(keyedBy: _CodingKeys.self)
 		try c.encode(identifier, forKey: .identifier)

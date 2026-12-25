@@ -70,8 +70,18 @@ static inline NSObject *pear_ut_imported(NSString *identifier, NSObject *_Nullab
 static inline NSObject *_Nullable pear_ut_allowing(NSString *identifier, bool allow) {
 	return [UTType _typeWithIdentifier:identifier allowUndeclared:allow];
 }
+/* Coding is public, so it also works with a framework that lacks the two private methods it uses. */
+static inline NSInteger pear_ut_constant_index(NSObject *type) {
+	return [type respondsToSelector:@selector(_constantIndex)] ? ((UTType *)type)._constantIndex : -1;
+}
 static inline NSObject *_Nullable pear_ut_decoded(NSString *identifier, NSInteger index, NSError **error) {
-	return [UTType _typeWithIdentifier:identifier constantIndex:index error:error];
+	if ([UTType respondsToSelector:@selector(_typeWithIdentifier:constantIndex:error:)])
+		return [UTType _typeWithIdentifier:identifier constantIndex:index error:error];
+	UTType *type = [UTType typeWithIdentifier:identifier];
+	if (type == nil && error != NULL)
+		*error = [NSError errorWithDomain:NSCocoaErrorDomain code:4864
+		    userInfo:@{NSDebugDescriptionErrorKey: @"Unrecognized type identifier."}];
+	return type;
 }
 static inline NSObject *pear_ut_exported_from(NSString *identifier, NSBundle *bundle, NSObject *_Nullable parent) {
 	return [UTType _exportedTypeWithIdentifier:identifier bundle:bundle conformingToType:(UTType *_Nullable)parent];
