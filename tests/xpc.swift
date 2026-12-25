@@ -27,7 +27,17 @@ final class Derived: Base {
 	enum K: CodingKey { case y }
 }
 
+// endpoints of anonymous listeners cross the connection both ways
+struct Door: Codable { var name: String; var door: XPCEndpoint }
+let doors = DispatchQueue(label: "doors")
+func anonymous(_ name: String) -> XPCListener {
+	XPCListener(targetQueue: doors) { request in
+		request.accept { (question: String) -> (any Encodable)? in "\(name) heard \(question)" }
+	}
+}
+
 if CommandLine.arguments.count > 1 {
+	let inside = anonymous("server")
 	let decoders: [(XPCReceivedMessage) throws -> any Encodable] = [
 		{ try $0.decode(as: M.self) },
 		{ try $0.decode(as: T.self) },
@@ -48,6 +58,14 @@ if CommandLine.arguments.count > 1 {
 	let listener = try XPCListener(service: service) { request in
 		var next = 0
 		return request.accept { (message: XPCReceivedMessage) -> (any Encodable)? in
+			if let visitor = try? message.decode(as: Door.self) {
+				do {
+					let caller = try XPCSession(endpoint: visitor.door)
+					defer { caller.cancel(reason: "done") }	// Apple traps on a session released without it
+					let answer: String = try caller.sendSync("knock").decode(as: String.self)
+					return Door(name: answer, door: inside.endpoint)
+				} catch { return Door(name: "ERROR \(error)", door: inside.endpoint) }
+			}
 			defer { next += 1 }
 			do { return try decoders[next % decoders.count](message) } catch { return "ERROR \(error)" }
 		}
@@ -80,6 +98,14 @@ check(true as Bool)
 check(1.5 as Float)
 check(Derived() as Derived)
 check([E.a, E.b(2), E.c(name: "n")] as [E])
+
+let outside = anonymous("client")
+do {
+	let back: Door = try session.sendSync(Door(name: "open", door: outside.endpoint)).decode(as: Door.self)
+	let inner = try XPCSession(endpoint: back.door)
+	print(back.name, try inner.sendSync("hello").decode(as: String.self), back.door == outside.endpoint)
+	inner.cancel(reason: "end")
+} catch { print("ERROR door \(error)") }
 
 var d = XPCDictionary()
 d["b"] = true

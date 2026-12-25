@@ -1,6 +1,6 @@
 # Provenance
 
-Nothing below is committed: `build.sh` fetches it into `upstream/` and refuses a different commit.  Nothing in a checkout is modified (changes of ours are `patches/`, applied to copies), except that
+Nothing below is committed: `build.sh` fetches it into `upstream/` and refuses a different commit.  Nothing in a checkout is modified (changes of ours are made to copies), except that
 `Runtimes/Resync.cmake` of the Swift project copies its own standard library sources inside its checkout.
 
 | folder | origin | tag | commit | what is used | licence |
@@ -20,6 +20,7 @@ cuts `Platform.swift` as Apple now splits the Darwin module; `POSIXError.swift` 
 Everything in `overlays/` and `cmake/` is ours (BSD-2-Clause).  The `os`, `XPC` and `UniformTypeIdentifiers` overlays were written
 from the export names of Apple's libraries, the public API they describe, and observation of what Apple's libraries do on macOS
 26.7.2: the XPC `Codable` message layout from the dictionaries a launchd service received (`tests/xpc.swift` checks it against
-Apple's both ways), the UniformTypeIdentifiers constants from the identifiers printed by a program linked to Apple's library.
+Apple's both ways), the behaviour of `XPCDictionary`, `XPCArray`, sessions, listeners and error messages from the programs
+`tests/xpcvalues.swift` and `tests/xpcspi.swift` run with Apple's library, the UniformTypeIdentifiers constants from the identifiers printed by a program linked to Apple's library.
 
 No file of Apple's is in this repository.  The Mac's SDK and libraries are used at build and test time only.

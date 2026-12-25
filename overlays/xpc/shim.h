@@ -50,5 +50,4 @@ static inline long pear_XPC_ARRAY_APPEND(void) { return (long)-1; }
 static inline const char * _Nonnull pear_XPC_ERROR_KEY_DESCRIPTION(void) { return XPC_ERROR_KEY_DESCRIPTION; }
 static inline const char * _Nonnull pear_XPC_EVENT_KEY_NAME(void) { return XPC_EVENT_KEY_NAME; }
 
-/* exported by libxpc, declared in no public header */
-extern bool xpc_dictionary_expects_reply(xpc_object_t message);
+#include "more.h"

@@ -10,8 +10,9 @@ Swift project's sources (Apache-2.0 with the Runtime Library Exception).
     sh tests/run.sh ROOT LIBS OUT              # on FreeBSD under darwinator (use_cache=0): the same programs with our libraries
 
 `build.sh` fetches the sources at pinned commits (`PROVENANCE.md`).  Core, Concurrency, StringProcessing and
-Synchronization use the CMake projects of Swift's own `Runtimes/` folder; the Dispatch, ObjectiveC and CoreFoundation overlays
-are built from the Swift 5.3 sources, the last published (changes of ours: `patches/`, `overlays/`).  The `Darwin` family is cut as
+Synchronization use the CMake projects of Swift's own `Runtimes/` folder; the Dispatch and ObjectiveC overlays come from
+Apple's open source (libdispatch, objc4) and the CoreFoundation overlay from the Swift 5.3 sources, the last published (changes
+of ours: `overlays/`, `cmake/`).  The `Darwin` family is cut as
 Apple cuts it today, `_Builtin_float` and `Observation` come from the 6.3.3 sources.
 
 `os`, `UniformTypeIdentifiers` and `XPC` have no published source.  Ours are written from the export names of Apple's libraries
@@ -28,31 +29,32 @@ and from what Apple's do when run (`overlays/`); no Apple file is in this reposi
 | libswiftSynchronization | 226 | 226 | 0 |
 | libswiftObservation | 50 | 50 | 0 |
 | lib\_Builtin_float, libswift_DarwinFoundation2, 3 | 44 | 44 | 0 |
-| libswift_DarwinFoundation1 | 131 | 129 (98.5 %) | 0 |
-| libswiftDarwin | 154 | 138 (89.6 %) | 0 |
-| libswiftCoreFoundation | 154 | 151 (98.1 %) | 0 |
-| libswiftDispatch | 743 | 681 (91.7 %) | 0 |
-| libswiftObjectiveC | 81 | 58 (71.6 %) | 0 |
+| libswift_DarwinFoundation1 | 131 | 131 | 0 |
+| libswiftDarwin | 154 | 154 | 0 |
+| libswiftCoreFoundation | 154 | 154 | 0 |
+| libswiftDispatch | 743 | 743 | 0 |
+| libswiftObjectiveC | 81 | 81 | 0 |
 | libswiftUniformTypeIdentifiers | 627 | 578 (92.2 %) | 0 |
-| libswiftXPC | 537 | 229 (42.6 %) | 0 |
+| libswiftXPC | 537 | 537 | 0 |
 | libswiftos | 744 | 110 (14.8 %) | 0 |
 
 ## Tests
 * Six programs built on the Mac (standard library, concurrency, regex, Dispatch, Darwin, Observation) print under darwinator,
   with our libraries and no Apple file, the same lines as on macOS.  The root needs our CoreFoundation and ICU (`tests/run.sh`).
 * `uttype` and `os` print the same on macOS with our library as with Apple's.
-* XPC: a launchd service and its client exchange Codable values; all four pairs of Apple's library and ours print the same.
+* XPC: a launchd service and its client exchange Codable values and endpoints of anonymous listeners; all four pairs of
+  Apple's library and ours print the same.  `xpcvalues` (the public interface) and `xpcspi` (exports outside it) print the
+  same with either library, as does `additions` (Darwin, ObjectiveC and Dispatch names).
 * The `os`, `UniformTypeIdentifiers` and `XPC` overlays are **not yet run under darwinator**: they need
   `UniformTypeIdentifiers.framework`, Swift `Foundation` or a launchd job there.
 
 ## Open
 * `libswiftos`: no `OSLogMessage` interpolation (`Logger.info("...")` does not link), no workgroups; signpost arguments are
   recorded as one string.
-* `libswiftXPC`: no `XPCArray`, `XPCEndpoint`, typed peer handlers or anonymous listeners; only Bool entitlement requirements.
+* `libswiftXPC`: peer requirements are passed to libxpc and have no test with signed peers; `XPCListener` rejects a peer by
+  cancelling its connection.
 * `libswiftUniformTypeIdentifiers`: the underscored queries are missing; Apple also writes `constantIndex` when it encodes a
   core type, ours does not.
-* `libswiftObjectiveC`: no `objc_enumerateClasses` and `ObjCClassList`.  `libswiftDispatch`: no executor conformances, typed
-  queue classes, `asyncAndWait`.
 * `libswiftCore` links CoreFoundation normally, where Apple delay-initialises it: with a delayed one a program that only retains
   Blocks crashes, because nothing has given the Block classes their methods.
 * `UniformTypeIdentifiers` overlay needs Swift `Foundation` (`URL`, `URLResourceValues`), as Apple's does.

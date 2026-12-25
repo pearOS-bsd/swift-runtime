@@ -38,6 +38,7 @@ private final class Node {
 }
 
 private final class EncoderState {
+	var userInfo: [CodingUserInfoKey: Any] = [:]
 	var nodes: [Node] = []
 	var pending: [(Int, any Encodable, [CodingKey])] = []
 	var outOfLine: [[UInt8]] = []
@@ -82,7 +83,7 @@ private struct WireEncoder: Encoder {
 	let state: EncoderState
 	let index: Int
 	let codingPath: [CodingKey]
-	var userInfo: [CodingUserInfoKey: Any] { [:] }
+	var userInfo: [CodingUserInfoKey: Any] { state.userInfo }
 
 	func container<Key: CodingKey>(keyedBy type: Key.Type) -> KeyedEncodingContainer<Key> {
 		state.nodes[index].kind = keyedKind
@@ -260,8 +261,12 @@ private struct Single: SingleValueEncodingContainer, ValueSink {
 }
 
 /// Writes `value` into an XPC message the way Apple's XPCSession does.
-public func _pearXPCEncode<T: Encodable>(_ value: T, into message: xpc_object_t, isSync: Bool = false) throws {
+internal func encodeBody(_ value: any Encodable, into message: xpc_object_t, isSync: Bool = false,
+		userInfo: [CodingUserInfoKey: Any], codable: Bool = true) throws {
 	let state = EncoderState()
+	let objects = xpc_array_create(nil, 0)
+	state.userInfo = userInfo
+	if codable { state.userInfo[.xpcCodable] = objects }
 	let body = try state.run(value)
 	body.withUnsafeBytes { xpc_dictionary_set_data(message, "_CodableBody", $0.baseAddress!, $0.count) }
 	let data = xpc_array_create(nil, 0)
@@ -269,7 +274,7 @@ public func _pearXPCEncode<T: Encodable>(_ value: T, into message: xpc_object_t,
 		d.withUnsafeBytes { xpc_array_append_value(data, xpc_data_create($0.baseAddress, $0.count)) }
 	}
 	xpc_dictionary_set_value(message, "_CodableOutOfLine", data)
-	xpc_dictionary_set_value(message, "_CodableOutOfLine4CodableObject", xpc_array_create(nil, 0))
+	xpc_dictionary_set_value(message, "_CodableOutOfLine4CodableObject", objects)
 	xpc_dictionary_set_int64(message, "_CodableCoderVersion", 1)
 	xpc_dictionary_set_bool(message, "_CodableIsSync", isSync)
 }
@@ -357,6 +362,7 @@ private func parse(_ b: [UInt8]) throws -> [Object] {
 private final class DecoderState {
 	let objects: [Object]
 	let outOfLine: [[UInt8]]
+	var userInfo: [CodingUserInfoKey: Any] = [:]
 	init(objects: [Object], outOfLine: [[UInt8]]) {
 		self.objects = objects
 		self.outOfLine = outOfLine
@@ -404,7 +410,7 @@ private struct WireDecoder: Decoder {
 	let state: DecoderState
 	let object: Object
 	let codingPath: [CodingKey]
-	var userInfo: [CodingUserInfoKey: Any] { [:] }
+	var userInfo: [CodingUserInfoKey: Any] { state.userInfo }
 
 	func container<Key: CodingKey>(keyedBy type: Key.Type) throws -> KeyedDecodingContainer<Key> {
 		guard object.kind == keyedKind else { throw mismatch([String: Any].self, codingPath) }
@@ -550,8 +556,9 @@ private struct SingleSource: SingleValueDecodingContainer {
 	func decode<T: Decodable>(_ type: T.Type) throws -> T { try state.decode(type, value, codingPath) }
 }
 
-/// Reads the value out of a message made by `_pearXPCEncode` or by Apple's XPCSession.
-public func _pearXPCDecode<T: Decodable>(_ type: T.Type, from message: xpc_object_t) throws -> T {
+/// Reads the value out of a message made by `encodeBody` or by Apple's XPCSession.
+internal func decodeBody<T: Decodable>(_ type: T.Type, from message: xpc_object_t,
+		userInfo: [CodingUserInfoKey: Any], codable: Bool = true) throws -> T {
 	var n = 0
 	guard xpc_get_type(message) == pear_XPC_TYPE_DICTIONARY(), let p = xpc_dictionary_get_data(message, "_CodableBody", &n) else {
 		throw corrupt("not a Codable message")
@@ -566,5 +573,7 @@ public func _pearXPCDecode<T: Decodable>(_ type: T.Type, from message: xpc_objec
 	}
 	let objects = try parse(Array(UnsafeRawBufferPointer(start: p, count: n)))
 	let state = DecoderState(objects: objects, outOfLine: outOfLine)
+	state.userInfo = userInfo
+	if codable { state.userInfo[.xpcCodable] = xpc_dictionary_get_value(message, "_CodableOutOfLine4CodableObject") ?? xpc_array_create(nil, 0) }
 	return try state.decode(type, .ref(0), [])
 }
