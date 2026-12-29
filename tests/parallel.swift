@@ -50,7 +50,8 @@ enum Local { @TaskLocal static var name = "none" }
 
         let start = ContinuousClock.now
         await withTaskGroup(of: Int.self) { g in
-            for i in [40, 10, 30, 20] { g.addTask { try? await Task.sleep(for: .milliseconds(i * 5)); return i } }
+            // 200 ms apart: with 50 ms the CI VM (nested) finished 30 before 20 in two runs; a private VM did not in 60 (cause not found)
+            for i in [40, 10, 30, 20] { g.addTask { try? await Task.sleep(for: .milliseconds(i * 20)); return i } }
             var order: [Int] = []
             for await v in g { order.append(v) }
             print("order", order)
