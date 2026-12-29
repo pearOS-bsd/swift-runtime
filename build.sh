@@ -33,7 +33,9 @@ apple() { # repository tag commit
 apple libdispatch libdispatch-1542.100.32 701f4d1a24ae9c6863901bbbb22624b7d1b87321
 apple objc4 objc4-951.7 ebfe77e64331034c867285a95d3ac205203291d5
 
-if ! command -v cmake >/dev/null || ! command -v ninja >/dev/null; then
+# CMake 4.1 and newer lay the .swiftmodule out as a directory in another way than the Swift project's Runtimes expect
+# ("Swift.swiftmodule/x86_64-apple-macos.swiftinterface: Not a directory"), so an outside CMake is used only below that
+if ! cmake --version 2>/dev/null | grep -qE 'version (3\.3[1-9]|4\.0)\.' || ! command -v ninja >/dev/null; then
 	[ -x "$W/tools/bin/cmake" ] || { python3 -m venv "$W/tools"; "$W/tools/bin/pip" -q install 'cmake>=3.31,<4.1' ninja; }
 	PATH=$W/tools/bin:$PATH
 fi
