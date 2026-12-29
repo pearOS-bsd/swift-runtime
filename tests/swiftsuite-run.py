@@ -52,7 +52,7 @@ def test(name):
         p = subprocess.Popen(['/usr/sbin/chroot', ROOT, f'/tmp/st/{name}'], stdout=subprocess.PIPE, stderr=err, env=env,
                              start_new_session=True)
         try:
-            out, _ = p.communicate(timeout=180)
+            out, _ = p.communicate(timeout=2700 if os.path.exists(f'{SUITE}/expected/{name}.long') else 180)
             status = p.returncode
         except subprocess.TimeoutExpired:
             os.killpg(p.pid, signal.SIGKILL)
@@ -75,6 +75,13 @@ def test(name):
                 a = b
     return name, a == b, sum(1 for l in a if l not in b)
 
+def show(name):
+    "the start of both outputs, so that a CI log tells what differed"
+    for side in ('expected', 'ours'):
+        with open(f'{SUITE}/{side}/{name}', errors='replace') as f:
+            lines = f.read().splitlines()
+        print(f'  {side}: ' + ' | '.join(lines[:4] + (['...'] + lines[-3:] if len(lines) > 7 else lines[4:]))[:600], flush=True)
+
 names = sorted(n for n in os.listdir(SUITE + '/bin') if FILTER in n and os.path.exists(f'{SUITE}/expected/{n}'))
 bad = []
 absent = known = 0
@@ -88,6 +95,7 @@ with cf.ThreadPoolExecutor(int(os.environ.get('JOBS', 2))) as ex:
         elif not same:
             bad.append(name)
             print(f'{name}: differs from macOS ({n} lines of macOS missing)', flush=True)
+            show(name)
 ran = len(names) - absent
 print(f'{ran - known - len(bad)} of {ran} the same as macOS, {known} known differences, {len(bad)} others; '
       f'{absent} need a framework that is not in the root')

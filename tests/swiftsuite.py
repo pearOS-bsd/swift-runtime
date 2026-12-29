@@ -166,8 +166,12 @@ def test(path):
     cmd += flags + [src]
     if not os.path.exists(exe) and (run(cmd, log, timeout=900) or not os.path.exists(exe)):
         return (name, 'build failed')
+    # Swift's long tests (lit: REQUIRES: long_test) need minutes (UnicodeLongTest: 500 s on a laptop); cut short there is nothing to compare
+    limit = 1800 if re.search(r'REQUIRES:\s*long_test', text) else 120
+    if limit > 120:
+        open(f'{O}/expected/{name}.long', 'w').close()
     try:
-        p = subprocess.run([exe], stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, timeout=120, cwd=O)
+        p = subprocess.run([exe], stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, timeout=limit, cwd=O)
         out, st = p.stdout, p.returncode
     except subprocess.TimeoutExpired as e:
         out, st = e.stdout or b'', 'timeout'

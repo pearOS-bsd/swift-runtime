@@ -50,7 +50,9 @@ enum Local { @TaskLocal static var name = "none" }
 
         let start = ContinuousClock.now
         await withTaskGroup(of: Int.self) { g in
-            for i in [40, 10, 30, 20] { g.addTask { try? await Task.sleep(for: .milliseconds(i * 5)); return i } }
+            // 200 ms apart: the reference is one recording on a loaded macOS runner, and with 50 ms macOS itself printed [10, 30, 20, 40]
+            // there (run 52436373068; its timers are coalesced or late by more than the gap), while ours printed the deadline order
+            for i in [40, 10, 30, 20] { g.addTask { try? await Task.sleep(for: .milliseconds(i * 20)); return i } }
             var order: [Int] = []
             for await v in g { order.append(v) }
             print("order", order)
