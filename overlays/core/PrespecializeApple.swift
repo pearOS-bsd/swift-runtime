@@ -190,23 +190,29 @@ extension _ArrayBuffer {
   @usableFromInline
   mutating func __specialize_beginCOWMutation() -> Bool { Builtin.unreachable() }
 
-  @_specialize(exported: true, availability: SwiftStdlib 5.5, *; target: firstElementAddress, where Element == String)
-  @_specialize(exported: true, availability: SwiftStdlib 5.5, *; target: firstElementAddress, where Element == Any)
   @available(SwiftStdlib 5.5, *)
   @usableFromInline
-  var __specialize_firstElementAddress: UnsafeMutablePointer<Element> { get { Builtin.unreachable() } }
+  var __specialize_firstElementAddress: UnsafeMutablePointer<Element> {
+    @_specialize(exported: true, availability: SwiftStdlib 5.5, *; target: firstElementAddress, where Element == String)
+    @_specialize(exported: true, availability: SwiftStdlib 5.5, *; target: firstElementAddress, where Element == Any)
+    get { Builtin.unreachable() }
+  }
 
-  @_specialize(exported: true, availability: SwiftStdlib 5.5, *; target: _native, where Element == String)
-  @_specialize(exported: true, availability: SwiftStdlib 5.5, *; target: _native, where Element == Any)
   @available(SwiftStdlib 5.5, *)
   @usableFromInline
-  var __specialize__native: _ContiguousArrayBuffer<Element> { get { Builtin.unreachable() } }
+  var __specialize__native: _ContiguousArrayBuffer<Element> {
+    @_specialize(exported: true, availability: SwiftStdlib 5.5, *; target: _native, where Element == String)
+    @_specialize(exported: true, availability: SwiftStdlib 5.5, *; target: _native, where Element == Any)
+    get { Builtin.unreachable() }
+  }
 
-  @_specialize(exported: true, availability: SwiftStdlib 5.5, *; target: immutableCount, where Element == String)
-  @_specialize(exported: true, availability: SwiftStdlib 5.5, *; target: immutableCount, where Element == Any)
   @available(SwiftStdlib 5.5, *)
   @usableFromInline
-  var __specialize_immutableCount: Int { get { Builtin.unreachable() } }
+  var __specialize_immutableCount: Int {
+    @_specialize(exported: true, availability: SwiftStdlib 5.5, *; target: immutableCount, where Element == String)
+    @_specialize(exported: true, availability: SwiftStdlib 5.5, *; target: immutableCount, where Element == Any)
+    get { Builtin.unreachable() }
+  }
 }
 
 @_specializeExtension
