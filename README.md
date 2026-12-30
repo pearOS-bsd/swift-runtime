@@ -21,11 +21,11 @@ Apple cuts it today, `_Builtin_float` and `Observation` come from the 6.3.3 sour
 `os`, `UniformTypeIdentifiers` and `XPC` have no published source.  Ours are written from the export names of Apple's libraries
 and from what Apple's do when run (`overlays/`); no Apple file is in this repository.
 
-## State (2026-12-25, Swift 6.3.3, against macOS 26.7.2)
+## State (2026-12-30, Swift 6.3.3, against macOS 26.7.2)
 
 | library | Apple's export names | ours of them | imported and missing (17 desktop programs, 5 applications) |
 |---|---|---|---|
-| libswiftCore | 14899 | 14707 (98.7 %) | 0 |
+| libswiftCore | 14899 | 14899 | 0 |
 | libswiftSwiftOnoneSupport | 1365 | 1365 | 0 |
 | libswift_Concurrency | 1318 | 1318, and `swift_task_isCancelledWithFlags` | 0 |
 | libswift_StringProcessing, libswift_RegexParser, libswiftRegexBuilder | 3137 | 3137 | 0 |
@@ -40,6 +40,10 @@ and from what Apple's do when run (`overlays/`); no Apple file is in this reposi
 | libswiftUniformTypeIdentifiers | 627 | 627 | 0 |
 | libswiftXPC | 537 | 537 | 0 |
 | libswiftos | 744 | 744 | 0 |
+
+The last 192 names of the core library were Apple's pre-specializations and a few `@usableFromInline` helpers
+(`overlays/core/`).  `libswiftRemoteMirror` has its whole C interface (49 `swift_reflection_*` names); the other names Apple's
+exports are internal C++ symbols.
 
 ## Tests
 * Six programs built on the Mac (standard library, concurrency, regex, Dispatch, Darwin, Observation) print under darwinator,
@@ -63,8 +67,10 @@ and from what Apple's do when run (`overlays/`); no Apple file is in this reposi
   same with either library, as does `additions` (Darwin, ObjectiveC and Dispatch names).
 * FreeBSD with Apple's shared cache (`tests/cache.sh`): the six programs, `uttype`, `os` and `foundation` (Foundation,
   Combine, SwiftUI values) print with our libraries what they print with Apple's.  `plutil` and `dddiagnose` of the Mac too.
-  `swift-inspect` needs `libswiftRemoteMirror` (built since 2026-12-25): it starts, but its `dump-*` commands answer
-  "does not have libswiftCore.dylib loaded" for another process (open).
+* `swift-inspect` of the Mac, with our `libswiftRemoteMirror`, on FreeBSD with Apple's cache (2026-12-30, by hand, private VM):
+  all six `dump-*` commands exit 0 on another process; `dump-concurrency` prints the same lines as on macOS (addresses aside),
+  `dump-conformance-cache` the same conformances.  It needed darwinator a2f8746.  Darwinator's `task_suspend` does not stop
+  the threads, so a busy target can change while it is read.
 * Booted image (boot logic of `iso`, 2026-12-25, private VM from the 2026-12-19 root, not an ISO): with
   `wsbsd_swift="own"` every Mach process maps our files from `/usr/lib/swift`; with `"mac"` none does; the desktop,
   Calculator, Weather and our Clock run in both.  Apple's Clock (Catalyst) fails with either runtime, not because of
