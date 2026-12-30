@@ -13,4 +13,8 @@ if(PROJECT_IS_TOP_LEVEL AND NOT PEAR_CONCURRENCY_EXTRA)
   string(REPLACE "\"Prespecialize.swift\"," "\"Prespecialize.swift\", \"PrespecializeApple.swift\", \"StringExtra.swift\"," groups "${groups}")
   file(WRITE "${PROJECT_BINARY_DIR}/GroupInfo-pear.json" "${groups}")
   cmake_language(EVAL CODE "cmake_language(DEFER CALL target_compile_options swiftCore PRIVATE [[$<$<COMPILE_LANGUAGE:Swift>:SHELL:-Xfrontend -group-info-path -Xfrontend ${PROJECT_BINARY_DIR}/GroupInfo-pear.json>]])")
+  # RemoteMirror decodes whether a task of a runtime with priority escalation (Apple's) runs, and its async backtrace and thread,
+  # only with libdispatch's lock header; the folder holds that header alone, for this one target
+  file(COPY "${CMAKE_CURRENT_LIST_DIR}/../upstream/libdispatch/private/swift_concurrency_private.h" DESTINATION "${PROJECT_BINARY_DIR}/pear-mirror/dispatch")
+  cmake_language(EVAL CODE "cmake_language(DEFER CALL target_include_directories swiftRemoteMirror PRIVATE [[${PROJECT_BINARY_DIR}/pear-mirror]] [[${CMAKE_CURRENT_LIST_DIR}/../overlays/private/mirror]])")
 endif()
