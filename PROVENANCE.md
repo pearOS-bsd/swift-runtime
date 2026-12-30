@@ -17,7 +17,9 @@ cuts `Platform.swift` as Apple now splits the Darwin module; `POSIXError.swift` 
 `EOPNOTSUPP`.  The private declarations Apple's Dispatch and ObjectiveC overlays import are ours or cut at build time
 (`overlays/private/`).
 
-Everything in `overlays/` and `cmake/` is ours (BSD-2-Clause).  The `os`, `XPC` and `UniformTypeIdentifiers` overlays were written
+Everything in `overlays/` and `cmake/` is ours (BSD-2-Clause).  `overlays/core/` adds to libswiftCore what Apple's exports and the
+sources do not: the declarations follow the `Swift.swiftinterface` of the macOS SDK (no file of it is copied), one C call was
+decompiled from Apple's library.  The `os`, `XPC` and `UniformTypeIdentifiers` overlays were written
 from the export names of Apple's libraries, the public API they describe, and observation of what Apple's libraries do on macOS
 26.7.2: the XPC `Codable` message layout from the dictionaries a launchd service received (`tests/xpc.swift` checks it against
 Apple's both ways), the behaviour of `XPCDictionary`, `XPCArray`, sessions, listeners and error messages from the programs
